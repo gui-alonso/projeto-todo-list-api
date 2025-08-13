@@ -1,66 +1,76 @@
-const express=  require('express');
+// routes/todo.js
+const express=  require('express');
 const router = express.Router();
 
 // Array em memória para armazenar as tarefas
-let todos = []; // Inicializa o array de tarefas
-let nextId = 1; // Inicializa o ID da próxima tarefa
+// Agora, cada tarefa terá um 'userId' para saber a qual usuário ela pertence.
+let todos = [];
+let nextId = 1;
 
-// GET - Retorna todas as tarefas
+// GET - Retorna apenas as tarefas do usuário autenticado.
 router.get('/', (req, res) => {
-  res.json(todos);
+    // req.user foi adicionado pelo middleware de autenticação e contém o ID do usuário.
+    const userId = req.user.id;
+    // Filtra as tarefas para retornar apenas as do usuário atual.
+    const userTodos = todos.filter(t => t.userId === userId);
+    res.json(userTodos);
 });
 
 // GET - obter tarefa por ID
 router.get('/:id', (req, res) => {
-    const id = parseInt(req.params.id); // Converte o ID para um número inteiro
-    const todo = todos.find(t => t.id === id); // Busca a tarefa pelo ID
+    const id = parseInt(req.params.id);
+    const userId = req.user.id;
 
-    // Se a tarefa não for encontrada, retorna 404
-    if (!todo) return res.status(404).json ({ error: 'Tarefa não encontrada'});
+    const todo = todos.find(t => t.id === id && t.userId === userId);
+    
+    if (!todo) return res.status(404).json ({ error: 'Tarefa não encontrada ou não pertence a este usuário.'});
     res.json(todo);
 });
 
-// POST - cria uma nova tarefa
+// POST - cria uma nova tarefa para o usuário autenticado.
 router.post('/', (req, res) => {
-const { title } = req.body; // Extrai o título do corpo da requisição
+    const { title } = req.body;
+    const userId = req.user.id;
 
-if (!title) return res.status(400).json({ error: 'Título é obrigatório' }); // Verifica se o título foi fornecido
+    if (!title) return res.status(400).json({ error: 'Título é obrigatório' });
 
-// refere-se como se fossem as colunas no BD
-const newTodo = {
-    id: nextId++, // Atribui o próximo ID e incrementa para a próxima tarefa
-    title,
-    completed: false // sendo verdadeiro (true) ou falso (false), indicam apenas dois retornos.
-}
+    const newTodo = {
+        id: nextId++,
+        userId: userId, // Associa a tarefa ao ID do usuário.
+        title,
+        completed: false
+    };
 
     todos.push(newTodo);
-    res.status(201).json(newTodo); // Retorna a nova tarefa criada com status 201
-    // retorna como => "tarefa cadastrada com sucesso"
+    res.status(201).json(newTodo);
 });
 
 // PUT - atualizar uma tarefa
 router.put('/:id', (req, res) => {
-   const id = parseInt(req.params.id); // Converte o ID para um número inteiro
-   const { title, completed } = req.body; // Extrai o título e o status de conclusão do corpo da requisição
+    const id = parseInt(req.params.id);
+    const userId = req.user.id;
+    const { title, completed } = req.body;
 
-   const todo = todos.find(t => t.id === id); // Busca a tarefa pelo ID
-   if (!todo) return res.status(404).json({ error: 'Tarefa não encontrada' }); // Se a tarefa não for encontrada, retorna 404
+    const todo = todos.find(t => t.id === id && t.userId === userId);
+    if (!todo) return res.status(404).json({ error: 'Tarefa não encontrada ou não pertence a este usuário.' });
 
-   if (title !== undefined) todo.title = title; // Atualiza o título se fornecido
-   if (completed !== undefined) todo.completed = completed; // Atualiza o status de conclusão
-   res.json(todo); // Retorna a tarefa atualizada
+    if (title !== undefined) todo.title = title;
+    if (completed !== undefined) todo.completed = completed;
+    res.json(todo);
 });
 
 
 // DELETE - apagar uma tarefa
 router.delete('/:id', (req, res) => {
-    const id = parseInt(req.params.id); // Converte o ID para um número inteiro
-    const index = todos.findIndex(t => t.id === id); // Busca o índice da tarefa pelo ID
+    const id = parseInt(req.params.id);
+    const userId = req.user.id;
 
-    if (index === -1) return res.status(404).json({ error: 'Tarefa não encontrada' }); // Se a tarefa não for encontrada, retorna 404
+    const index = todos.findIndex(t => t.id === id && t.userId === userId);
 
-    todos.splice(index, 1); // Remove a tarefa do array
-    res.status(204).send(); // Retorna 204 No Content
+    if (index === -1) return res.status(404).json({ error: 'Tarefa não encontrada ou não pertence a este usuário.' });
+
+    todos.splice(index, 1);
+    res.status(204).send();
 });
 
-module.exports = router; // Exporta o router para ser usado no app.js
+module.exports = router;
